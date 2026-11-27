@@ -23,25 +23,40 @@ $ErrorActionPreference = 'Continue'
 $script:freed = 0
 $script:rows  = @()
 
+function Get-FreeBytes { (Get-PSDrive C).Free }
+
 function Remove-Target {
     param([string]$Path, [string]$Label)
     if (-not (Test-Path $Path)) { $script:rows += ("[SKIP] {0} : 不存在" -f $Label); return }
+
     # ⚠ -Force 必须带：$WinREAgent 等目录内文件带 Hidden/System 属性，
-    #   不带 -Force 统计恒为 0 MB（2026-11-14 实测：0 MB vs 实际 1972 MB），
-    #   既误导预览，也让释放量账本少算。
-    $size = (Get-ChildItem $Path -Recurse -File -Force -EA SilentlyContinue | Measure-Object Length -Sum).Sum
-    if ($DryRun) { $script:rows += ("[DRY]  {0} : {1:N0} MB" -f $Label, ($size/1MB)); return }
+    #   不带 -Force 统计恒为 0 MB（2026-11-14 实测：0 MB vs 实际 1972 MB）。
+    if ($DryRun) {
+        $size = (Get-ChildItem $Path -Recurse -File -Force -EA SilentlyContinue |
+                 Measure-Object Length -Sum).Sum
+        if (-not $size) { $size = 0 }
+        $script:rows += ("[DRY]  {0} : {1:N0} MB" -f $Label, ($size/1MB))
+        return
+    }
+
+    # ⚠ 实跑的大小只能用「C 盘剩余空间前后差值」——这是唯一不会撒谎的度量。
+    #   2026-11-28 实测：WinSxS\Temp 明明 598 MB / 509 个文件一点没删掉，
+    #   递归枚举却在实跑时静默返回空（-EA SilentlyContinue 把异常吞了），
+    #   于是 $size/$after 双双为 $null → $got = 0 → 输出「[PART] : 0 MB（目录保留）」，
+    #   看着像"清过但被占用"，实际是假账。Disk 差值直接反映真删了多少。
+    $before = Get-FreeBytes
     try {
         Remove-Item $Path -Recurse -Force -EA Stop
-        $script:freed += $size
-        $script:rows += ("[OK]   {0} : {1:N0} MB" -f $Label, ($size/1MB))
     } catch {
         # 被占用时退化为「清内容保留目录」
         Get-ChildItem $Path -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue
-        $after = (Get-ChildItem $Path -Recurse -File -Force -EA SilentlyContinue | Measure-Object Length -Sum).Sum
-        $got = $size - $after
-        $script:freed += $got
-        $script:rows += ("[PART] {0} : {1:N0} MB (目录保留)" -f $Label, ($got/1MB))
+    }
+    $got = [math]::Max((Get-FreeBytes) - $before, 0)
+    $script:freed += $got
+    if ($got -le 0) {
+        $script:rows += ("[FAIL] {0} : 没删掉（TrustedInstaller / 进程持有）→ 用磁盘清理或重启后再清" -f $Label)
+    } else {
+        $script:rows += ("[OK]   {0} : {1:N0} MB" -f $Label, ($got/1MB))
     }
 }
 

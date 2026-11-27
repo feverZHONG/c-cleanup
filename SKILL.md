@@ -140,6 +140,22 @@ NVIDIA 更新后这两个目录**根本不存在了**，脚本每次输出 `[SKI
 或者删完了账本记 0。**判据：凡是"大小算出 0 但磁盘明明少了几个 G"，先怀疑取值方式。**
 可靠写法只有 `Get-ChildItem <父目录> -Force -Filter`。
 
+### 递归枚举会静默返回空 → 账本假账（2026-11-28 实测）
+
+`WinSxS\Temp` 明明 598 MB / 509 个文件一个没删掉，脚本却输出
+`[PART] WinSxS\Temp 临时区 : 0 MB（目录保留）`。
+
+根因：`Get-ChildItem -Recurse -File -Force -EA SilentlyContinue` 对 TrustedInstaller
+持有的目录**静默返回空**（异常被 `-EA SilentlyContinue` 吞了），于是 `$size` 和
+`$after` 双双为 `$null`，`$null - $null` = 0 → 一边没删掉、一边报 0，
+看起来像"清过但被占用"，其实是假账。
+
+**判据：实跑的释放量只能用「C 盘剩余空间前后差值」算，目录枚举只能拿去预览。**
+`Remove-Target` 已改成这个口径，删不掉时明确报 `[FAIL] ... 没删掉`，不再假装成功。
+
+这块的正解是「设置 → 系统 → 存储 → 临时文件」或重启后再跑，不是硬删 ——
+TrustedInstaller 持有的东西，管理员权限也拿不动。
+
 ---
 
 *本技能按需加载子文件，安全清理是最高优先级。*

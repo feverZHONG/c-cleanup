@@ -8,6 +8,7 @@
   python scripts/clean.py --level conservative  保守清理
   python scripts/clean.py --level all         安全 + 保守
   python scripts/clean.py --level deep        深度清理 (仅扫描)
+  python scripts/clean.py --level admin       打印提权清理命令 (需管理员 PowerShell 手动跑)
   python scripts/clean.py --dry-run           预览模式 (不执行删除)
   python scripts/clean.py --force             含深度清理执行 (与 --level deep 或 --level all 联用)
   python scripts/clean.py --log               记录到清理历史
@@ -16,6 +17,7 @@
   python scripts/clean.py --level all --dry-run      预览全部可释放空间
   python scripts/clean.py --level all --log           安全+保守并记录
   python scripts/clean.py --level deep --force        执行深度清理
+  python scripts/clean.py --level admin               拿到提权脚本的完整命令
 """
 import sys, os, io, subprocess, time
 
@@ -44,7 +46,7 @@ def run_script(name, extra_args=None):
 args = set(sys.argv[1:])
 
 level = "safe"
-for lv in ["safe", "conservative", "all", "deep", "winupdate"]:
+for lv in ["safe", "conservative", "all", "deep", "winupdate", "admin"]:
     if f"--level={lv}" in sys.argv or f"--level {lv}" in sys.argv or lv == sys.argv[sys.argv.index("--level") + 1] if "--level" in sys.argv else False:
         level = lv
         break
@@ -89,6 +91,22 @@ if level == "winupdate":
     if "--force" in args:
         win_args.append("--force")
     run_script("clean_winupdate.py", win_args)
+
+if level == "admin":
+    # 提权目标（Program Files / Windows 下）普通会话删不掉，Hermes 里也自动提权不了
+    # （Start-Process -Verb RunAs 会被 UAC 取消），所以这里只把命令打出来，由人手动跑。
+    print("需要管理员权限的目标：Nsight 残留 / WinSxS\\Temp / $WinREAgent / hiberfil.sys")
+    print("请用「管理员 PowerShell」跑下面这条：")
+    print()
+    print('  cd "' + SCRIPTS_DIR + '"; powershell -NoProfile -ExecutionPolicy Bypass -File .\\clean_admin.ps1')
+    print()
+    print("  先加 -DryRun 预览；要连休眠一起清，再补 -DisableHibernate")
+    print("  （代价：失去休眠 + 快速启动，powercfg /h on 可恢复）")
+    print()
+    print("  注意：WinSxS\\Temp 常被 TrustedInstaller 持有，脚本删不掉时会明确报 [FAIL]、")
+    print("        不会假装删过。真要吃这块，走「设置 → 系统 → 存储 → 临时文件」或重启后再跑。")
+    print()
+    sys.exit(0)
 
 print("=== 全部完成 ===")
 sys.exit(exit_code)

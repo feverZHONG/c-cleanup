@@ -4,7 +4,7 @@
 
 | 脚本 | 用途 | 运行方式 |
 |------|------|----------|
-| `python scripts/clean.py` | 🏆 统一入口，推荐使用 | `--level safe`（默认）<br>`--level conservative`<br>`--level all`<br>`--level deep`<br>`--level winupdate` |
+| `python scripts/clean.py` | 🏆 统一入口，推荐使用 | `--level safe`（默认）<br>`--level conservative`<br>`--level all`<br>`--level deep`<br>`--level winupdate`<br>`--level admin`（打印提权命令） |
 | `python scripts/status.py` | 查看 C 盘空间 | 直接运行 |
 | `python scripts/scan_appdata.py` | 扫描 AppData\Local >100MB 目录 | 直接运行 |
 | `python scripts/clean_safe.py` | 安全清理（updater/Temp/旧DXCache/ima/NEO/GameViewer/OfficePLUS/WinGet/uv/pnpm/百度网盘/酷狗/KOOK/Trae/360/腾讯日志） | 直接运行<br>`--dry-run` 预览<br>`--log` 记录 |
