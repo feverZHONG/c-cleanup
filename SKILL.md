@@ -27,7 +27,7 @@ description: C盘安全清理与空间回收技能。当用户提到清理C盘�
 | `scripts/clean_winupdate.py` | Windows Update 缓存（`--force` 才删，需管理员） |
 | `scripts/clean_driverstore.py` | DriverStore 驱动包清理（扫描+`--force`；当前驱动以注册表绑定版本为准，取不到则放弃不猜） |
 | `scripts/clean_mi.py` | 小米互联服务缓存（相册同步 gallery + AI 搜索索引，扫描+`--force`；本体与数据不碰） |
-| `scripts/clean_admin.ps1` | **⭐ 提权批处理**：Nsight×2 + Installer2 + WinUpdate 缓存 + `$WinREAgent` + `WinSxS\Temp`（`-DriverStore` 走 pnputil，`-DriverStoreFiles` 走文件级直删，`-DisableHibernate` 关休眠释放 hiberfil.sys）。需用户在管理员 PowerShell 里跑 |
+| `scripts/clean_admin.ps1` | **⭐ 提权批处理**：Nsight 残留（`Nsight*` 通配扫描 Program Files + ProgramData）+ Installer2 + WinUpdate 缓存 + `$WinREAgent` + `WinSxS\Temp`（`-DriverStore` 走 pnputil，`-DriverStoreFiles` 走文件级直删，`-DisableHibernate` 关休眠释放 hiberfil.sys）。需用户在管理员 PowerShell 里跑 |
 | `scripts/scan_appdata.py` | 扫描 AppData\Local 大户 |
 | `targets.md` | 清理目标分级表（Safe / Confirm / NoTouch） |
 | `reference.md` | 脚本详情 + 大户参考表 + Windows Update 参考 + 清理历史 |
@@ -116,6 +116,29 @@ $c=[IO.File]::ReadAllText($p,[Text.UTF8Encoding]::new($false))
 
 NVIDIA App 每次走更新/修复流程，会把 `Program Files\NVIDIA Corporation\` 下的 Nsight / Installer2 **重新装回来**。
 这三个目录属于「清了还会再来」的目标，清完记得复查，别以为一劳永逸。
+
+### 硬编码版本号的路径会静默过期（2026-11-28 实测）
+
+`clean_admin.ps1` 原来写死 `Nsight Systems 2022.4.2` / `Nsight Compute 2022.3.0`。
+NVIDIA 更新后这两个目录**根本不存在了**，脚本每次输出 `[SKIP] ... : 不存在` ——
+看着像"清干净了"，实际上是**一个字节都没删**。真实残留跑到
+`C:\ProgramData\NVIDIA Corporation\Nsight`（526 MB，一个 nsight VS edition 的 msi）。
+**判据：`[SKIP] 不存在` 不是成功。** 带版本号的厂商路径一律改成通配扫描
+（`Get-ChildItem <根> -Directory -Filter 'Nsight*'`），并在 targets.md 写明实际根目录。
+
+### `Test-Path` / `Get-Item` 对系统文件会撒谎（2026-11-28 实测）
+
+`hiberfil.sys` 带 System 属性，普通取法全废：
+
+| 写法 | 结果 |
+|------|------|
+| `Test-Path 'C:\hiberfil.sys'` | **False**（权限判定为不存在） |
+| `(Get-Item 'C:\hiberfil.sys' -Force).Length` | **0** |
+| `(Get-ChildItem 'C:\' -Force -Filter 'hiberfil.sys').Length` | **6715408384**（6.25 GiB）✓ |
+
+后果：脚本预览显示「关闭休眠将释放 hiberfil.sys : 0 MB」，用户以为开关没生效，
+或者删完了账本记 0。**判据：凡是"大小算出 0 但磁盘明明少了几个 G"，先怀疑取值方式。**
+可靠写法只有 `Get-ChildItem <父目录> -Force -Filter`。
 
 ---
 

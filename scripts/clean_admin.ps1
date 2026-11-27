@@ -55,8 +55,16 @@ if (-not $isAdmin) {
 $nv = 'C:\Program Files\NVIDIA Corporation'
 
 # --- Safe: CUDA 开发调试工具（剪辑/游戏用户用不到，几百 MB ~ 1 GB 每个）---
-Remove-Target (Join-Path $nv 'Nsight Systems 2022.4.2') 'Nsight Systems (CUDA调试)'
-Remove-Target (Join-Path $nv 'Nsight Compute 2022.3.0')  'Nsight Compute (CUDA调试)'
+# ⚠ 不能硬编码版本号。NVIDIA 每次更新都换版本目录名，2026-11-28 实测本机
+#    `Program Files\NVIDIA Corporation` 下已经一个 Nsight 都没有（只剩 NVIDIA app /
+#    NvContainer 等运行时），原来的 'Nsight Systems 2022.4.2' 每次都是 SKIP —— 
+#    真正残留的是 `ProgramData\NVIDIA Corporation\Nsight`（526 MB，整个目录就是一个
+#    nsight_visual_studio_edition-*.msi 安装包）。改成两处根通配扫描。
+foreach ($nsRoot in @($nv, 'C:\ProgramData\NVIDIA Corporation')) {
+    Get-ChildItem $nsRoot -Directory -Filter 'Nsight*' -Force -EA SilentlyContinue | ForEach-Object {
+        Remove-Target $_.FullName ("Nsight 残留 [{0}]" -f $_.FullName)
+    }
+}
 
 # --- Safe: NVIDIA 安装器残留 ---
 Remove-Target (Join-Path $nv 'Installer2') 'NVIDIA Installer2 残留'
@@ -88,13 +96,22 @@ Remove-Target 'C:\Windows\WinSxS\Temp' 'WinSxS\Temp 临时区'
 # --- Confirm: 关闭休眠，释放 C:\hiberfil.sys（需 -DisableHibernate）---
 if ($DisableHibernate) {
     $hf = 'C:\hiberfil.sys'
-    $s = if (Test-Path $hf) { (Get-Item $hf -Force -EA SilentlyContinue).Length } else { 0 }
+    # ⚠ 两个坑叠在一起，2026-11-28 实测：
+    #   (1) Test-Path 'C:\hiberfil.sys' 返回 **False** —— 它带 System 属性，权限判定为「不存在」；
+    #   (2) Get-Item -Force 也返回 Length = 0。
+    #   两者任一都会让预览显示「将释放 0 MB」，看着像开关没生效。
+    #   唯一可靠的是 Get-ChildItem C:\ -Force -Filter 拿 Length（实测 6715408384 = 6.25 GiB）。
+    function Get-HiberSize {
+        $x = Get-ChildItem 'C:\' -Force -Filter 'hiberfil.sys' -EA SilentlyContinue | Select-Object -First 1
+        if ($x) { [int64]$x.Length } else { 0 }
+    }
+    $s = Get-HiberSize
     if ($DryRun) {
         $script:rows += ("[DRY]  关闭休眠将释放 hiberfil.sys : {0:N0} MB（代价：失去休眠 + 快速启动）" -f ($s/1MB))
     } else {
         powercfg /h off 2>&1 | Out-Null
         Start-Sleep -Seconds 2
-        $a = if (Test-Path $hf) { (Get-Item $hf -Force -EA SilentlyContinue).Length } else { 0 }
+        $a = Get-HiberSize
         $script:freed += ($s - $a)
         $script:rows += ("[OK]   关闭休眠 : {0:N0} MB（休眠/快速启动已关闭，powercfg /h on 可恢复）" -f (($s-$a)/1MB))
     }

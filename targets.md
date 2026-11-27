@@ -25,12 +25,12 @@
 | **OfficePLUS WebView2** | `%LOCALAPPDATA%\OfficePLUS\webview2` | ~130 MB | OfficePLUS 的 WebView2 缓存，可安全删除 |
 | **CrashDumps 崩溃转储** | `%LOCALAPPDATA%\CrashDumps` | 几十~几百 MB | 程序崩溃转储文件，无实际用途。清内容不删目录（2026-09-12 清出 204 MB） |
 | **SquirrelTemp 更新残留** | `%LOCALAPPDATA%\SquirrelTemp` | 0~600 MB | .NET Squirrel 安装器（KOOK 等）的更新包残留，含 `*.nupkg` + `app-*.7z`。清内容不删目录 |
-| **Nsight**（⚠需管理员） | `C:\Program Files\NVIDIA Corporation\Nsight Systems *` / `Nsight Compute *` | ~1.6 GB | CUDA 开发者调试工具，纯剪辑/游戏用户用不到，可直接删。**Program Files 需管理员** → 用 `scripts/clean_admin.ps1` |
+| **Nsight**（⚠需管理员） | `C:\ProgramData\NVIDIA Corporation\Nsight`（msi 安装包残留）+ 任意 `Nsight*` 目录 | 0.5~1.6 GB | CUDA 开发者调试工具，纯剪辑/游戏用户用不到，可直接删。**⚠ 2026-11-28 实测：`Program Files\NVIDIA Corporation` 下已经没有任何 `Nsight*`**（只剩 `NVIDIA app` / `NvContainer` / `FrameViewSDK` 等运行时），原来硬编码的 `Nsight Systems 2022.4.2` / `Nsight Compute 2022.3.0` 每次都 SKIP。真正残留是 `ProgramData\NVIDIA Corporation\Nsight` = 526 MB，整个目录就是一个 `nsight_visual_studio_edition-*.msi`。脚本已改成两处根通配扫描 |
 | **NVIDIA Installer2**（⚠需管理员） | `C:\Program Files\NVIDIA Corporation\Installer2` | ~300 MB | NVIDIA 安装器残留缓存，可直接删除。**需管理员** → 用 `scripts/clean_admin.ps1` |
 | **华硕出厂驱动包** | `C:\eSupport\eDriver` | 4.9 GB | ASUS 机（TUF FX507VU）出厂驱动安装包。删了不影响系统，驱动可从华硕官网按型号重下。**2026-11-06 实测可删，清出 4.91 GB** |
 | **Windows 更新残留**（⚠需管理员） | `C:\$WinREAgent` | 1~2 GB | `Backup`(winre.wim) + `Scratch`(update.wim) + `Rollback`。更新完就不用了。**实测普通会话删不掉（TrustedInstaller 持有）**，需管理员或磁盘清理 |
 | **WinSxS 临时区**（⚠需管理员） | `C:\Windows\WinSxS\Temp` | 几百 MB~1 GB | DISM 工作目录，**不是组件库本体**（组件库是 `WinSxS` 本身，绝不动）。更新/CBS 跑完即残留 |
-| **休眠文件**（⚠需管理员） | `C:\hiberfil.sys` | ≈ 物理内存 × 40%（16G 机器约 6.3 GB） | `powercfg /h off` 关闭休眠后自动删除。**代价：失去休眠 + 快速启动**（合盖变睡眠，电池缓耗）。`powercfg /h on` 可恢复。脚本开关 `-DisableHibernate` |
+| **休眠文件**（⚠需管理员） | `C:\hiberfil.sys` | ≈ 物理内存 × 40%（16G 机器约 6.3 GB） | `powercfg /h off` 关闭休眠后自动删除。**代价：失去休眠 + 快速启动**（合盖变睡眠，电池缓耗）。`powercfg /h on` 可恢复。脚本开关 `-DisableHibernate`。**⚠ 2026-11-28 实测：`Test-Path 'C:\hiberfil.sys'` 返回 False、`Get-Item -Force` 返回 Length=0** —— 只有 `Get-ChildItem 'C:\' -Force -Filter` 拿得到真实值，脚本已按此修 |
 
 > **⚠ 需要管理员权限的目标**：`C:\Program Files\*` 和 `C:\Windows\*` 下的所有目标，普通会话删不掉（访问被拒绝）。
 > Hermes 会话里也**无法自动提权**：`Start-Process -Verb RunAs` 会被 UAC 取消，且 `-Verb RunAs` 与 `-RedirectStandardOutput` 参数集冲突。
