@@ -1,7 +1,9 @@
 """C盘安全清理 - updater缓存 + 旧DXCache(自动检测) + Temp/pip/npm + ima.copilot + NEO + GameViewer + OfficePLUS
 可直接执行，无需用户额外确认。"""
 import os, sys, io
-from utils import human, rm_dir, rm_dir_contents_gentle, rm_glob_files, get_dxcache_prefixes, get_c_drive_free, log_cleanup
+from utils import (human, rm_dir, rm_dir_contents_gentle, rm_glob_files,
+                   get_dxcache_prefixes, get_c_drive_free, log_cleanup,
+                   dir_tree_size, rm_dir_contents_deep)
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
@@ -130,6 +132,45 @@ reclaimed += (_dry_rm_dir_contents_gentle if DRY_RUN else rm_dir_contents_gentle
 # -- SquirrelTemp 更新残留 (KOOK 等 .NET Squirrel 安装器，清内容不删目录) --
 reclaimed += (_dry_rm_dir_contents_gentle if DRY_RUN else rm_dir_contents_gentle)(
     os.path.join(localappdata, "SquirrelTemp"), "SquirrelTemp")
+
+# ===== 应用级缓存（2026-11-28 新增；全是可重建缓存/日志，无用户数据）=====
+# 判据：Chromium 类走 Cache/Code Cache/GPUCache/Service Worker/DawnGraphiteCache；
+# 包管理器只清 store/packages（装包时重下）；日志目录单独清。
+# 一律「清内容不删目录」，被占用的条目跳过 —— 这类目录常被正在跑的程序持有。
+appdata = os.path.expandvars(r"%APPDATA%")
+
+def _dry_tree(path, label):
+    if not os.path.isdir(path):
+        return 0
+    sz = dir_tree_size(path)
+    if sz > 0:
+        print(f"  [DRY] {label}: {human(sz)}")
+    return sz
+
+def _cache(path, label):
+    return (_dry_tree if DRY_RUN else rm_dir_contents_deep)(path, label)
+
+# WinGet 下载的安装包（*.msix/zip，装完即无用）
+reclaimed += _cache(os.path.join(localappdata, "Microsoft", "WinGet", "Packages"), "WinGet 安装包缓存")
+# uv / pnpm 包缓存（下次装包重下）
+reclaimed += _cache(os.path.join(localappdata, "uv", "cache"), "uv cache")
+reclaimed += _cache(os.path.join(localappdata, "pnpm", "store"), "pnpm store")
+# 百度网盘客户端（Chromium 缓存）
+for sub in ("Cache", "Code Cache", "GPUCache", "Service Worker", "DawnGraphiteCache"):
+    reclaimed += _cache(os.path.join(appdata, "baidunetdisk", sub), f"baidunetdisk {sub}")
+# 酷狗：图片缓存 + 日志（AppStore/OfflinePackage 可能含已下载资源，不碰）
+for sub in ("ImagesCache", "log"):
+    reclaimed += _cache(os.path.join(appdata, "KuGou8", sub), f"KuGou8 {sub}")
+# KOOK（Chromium 缓存 + 日志）
+for sub in ("Cache", "Code Cache", "GPUCache", "logs"):
+    reclaimed += _cache(os.path.join(appdata, "KOOK", sub), f"KOOK {sub}")
+# Trae CN：日志/CachedData/Crashpad（ModularData 是 AI 会话历史，绝对不碰）
+for sub in ("logs", "CachedData", "Crashpad"):
+    reclaimed += _cache(os.path.join(appdata, "Trae CN", sub), f"Trae CN {sub}")
+# 360 安全卫士下载缓存
+reclaimed += _cache(os.path.join(appdata, "360Safe", "360Down"), "360Safe 360Down")
+# 腾讯系（微信/QQ 日志；聊天数据在别处）
+reclaimed += _cache(os.path.join(appdata, "Tencent", "Logs"), "Tencent Logs")
 
 print()
 tag = "将释放" if DRY_RUN else "释放"

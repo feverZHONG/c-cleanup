@@ -7,7 +7,7 @@
 | `python scripts/clean.py` | 🏆 统一入口，推荐使用 | `--level safe`（默认）<br>`--level conservative`<br>`--level all`<br>`--level deep`<br>`--level winupdate` |
 | `python scripts/status.py` | 查看 C 盘空间 | 直接运行 |
 | `python scripts/scan_appdata.py` | 扫描 AppData\Local >100MB 目录 | 直接运行 |
-| `python scripts/clean_safe.py` | 安全清理（updater/Temp/旧DXCache/ima/NEO/GameViewer/OfficePLUS） | 直接运行<br>`--dry-run` 预览<br>`--log` 记录 |
+| `python scripts/clean_safe.py` | 安全清理（updater/Temp/旧DXCache/ima/NEO/GameViewer/OfficePLUS/WinGet/uv/pnpm/百度网盘/酷狗/KOOK/Trae/360/腾讯日志） | 直接运行<br>`--dry-run` 预览<br>`--log` 记录 |
 | `python scripts/clean_conservative.py` | 保守清理（Edge缓存/PowerToys/Steam/Doubao/bililive） | 直接运行<br>`--dry-run` 预览<br>`--log` 记录 |
 | `python scripts/clean_deep.py` | 深度清理（当前DXCache） | 默认只读；`--force` 才删 |
 | `python scripts/clean_winupdate.py` | Windows Update 缓存 | `--force` 才删（需管理员） |
@@ -39,7 +39,11 @@
 
 ### 安全清理 clean_safe.py
 
-覆盖目标：updater 缓存（`@*`、`*-updater` 等）+ `C:\temp_ts_merge` + 旧 DXCache（自动检测，排除当前驱动前缀）+ Temp + pip/npm 缓存 + ima.copilot + NEO 编译器缓存 + GameViewer webviewcache + OfficePLUS WebView2
+覆盖目标：updater 缓存（`@*`、`*-updater` 等）+ `C:\temp_ts_merge` + 旧 DXCache（自动检测，排除当前驱动前缀）+ Temp + pip/npm 缓存 + ima.copilot + NEO 编译器缓存 + GameViewer webviewcache + OfficePLUS WebView2 + SquirrelTemp + CrashDumps
+
+**2026-11-28 新增（应用级缓存组）**：WinGet 安装包缓存 + uv cache + pnpm store + 百度网盘 Chromium 缓存 + 酷狗（ImagesCache/log）+ KOOK（Cache/Code Cache/GPUCache/logs）+ Trae CN（logs/CachedData/Crashpad）+ 360Safe 360Down + Tencent Logs。
+
+这一组统一走新增的 `rm_dir_contents_deep()`（递归统计前后差值，`rm_dir_contents` 只算一层会少报十倍），**清内容不删目录**、被占用跳过 —— 这些目录常被正在跑的程序持有。
 
 | 参数 | 说明 |
 |------|------|
@@ -51,7 +55,7 @@ Temp 清理采用分批暂停的温和模式，遇锁文件自动跳过。
 
 ### 保守清理 clean_conservative.py
 
-覆盖目标：PowerToys Updates + Edge Cache/Code Cache/Service Worker + D3DSCache + npm-cache + Steam htmlcache + bililive + Doubao（update_downloads + Code Cache）
+覆盖目标：PowerToys Updates + Edge Cache/Code Cache/Service Worker + D3DSCache + npm-cache + Steam htmlcache + bililive + Doubao（update_downloads + Code Cache）+ 小米互联 ContinuityApp（Cache/GPUCache/logs）+ **剪映 `JianyingPro\User Data\{Cache, CEF\Cache, Log}`**（2026-11-28 补；ComponentStore 与 SupplysStore 是 AI 运行依赖，不碰）
 
 | 参数 | 说明 |
 |------|------|

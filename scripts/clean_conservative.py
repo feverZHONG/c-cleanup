@@ -103,6 +103,14 @@ for sub in ("Cache", "GPUCache", "logs"):
     reclaimed += (_dry_rm_dir_contents if DRY_RUN else rm_dir_contents)(
         os.path.join(localappdata, "MI", "ContinuityApp", sub), f"MI ContinuityApp {sub}")
 
+# -- 剪映：只清 Cache / CEF\Cache / Log --
+# ComponentStore（ONNX Runtime ~1.7 GB）与 SupplysStore（ASR 模型 ~1.1 GB）是 AI 字幕
+# 功能的运行时依赖，不是缓存 —— 清掉剪映 AI 功能就坏，属 NoTouch。
+jydata = os.path.join(localappdata, "JianyingPro", "User Data")
+for sub in ("Cache", r"CEF\Cache", "Log"):
+    reclaimed += (_dry_rm_dir_contents if DRY_RUN else rm_dir_contents)(
+        os.path.join(jydata, sub), f"JianyingPro {sub}")
+
 print()
 tag = "将释放" if DRY_RUN else "释放"
 print(f"=== 总计{tag}: {human(reclaimed)} ===")

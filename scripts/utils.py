@@ -88,6 +88,43 @@ def rm_dir_contents_gentle(path, label):
         print(f"  --  {label}: empty (skipped {total_skip})")
     return total_sz
 
+def dir_tree_size(path):
+    """递归算目录真实大小（rm_dir 只算一层，嵌套深的缓存会少报）。"""
+    t = 0
+    for r, d, f in os.walk(path):
+        for x in f:
+            try: t += os.path.getsize(os.path.join(r, x))
+            except OSError: pass
+    return t
+
+
+def rm_dir_contents_deep(path, label):
+    """清目录内容、保留目录本身；返回真实释放字节。
+
+    与 rm_dir_contents 的区别：按递归精确统计前后差值（嵌套包名/版本目录的
+    Chromium 缓存用一层统计会少报十倍），被占用的条目跳过不报错。
+    """
+    if not os.path.isdir(path):
+        print(f"  --  {label}: not exists")
+        return 0
+    before = dir_tree_size(path)
+    skipped = 0
+    for entry in os.scandir(path):
+        try:
+            if entry.is_file(follow_symlinks=False):
+                try: os.remove(entry.path)
+                except (PermissionError, OSError): skipped += 1
+            elif entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.path, onerror=lambda *a: None)
+        except OSError:
+            skipped += 1
+    got = max(before - dir_tree_size(path), 0)
+    if got > 0:
+        meta = f" ({skipped} skipped)" if skipped else ""
+        print(f"  [OK] {label}: {human(got)}{meta}")
+    return got
+
+
 def rm_glob_files(directory, prefix):
     """Delete all files in a directory that start with a given prefix."""
     total = 0

@@ -9,6 +9,14 @@
 | **旧 NVIDIA 驱动缓存** | `NVIDIA\DXCache\` 中非当前驱动前缀的文件 | 几十 MB~数 GB | 不同前缀=不同驱动版本。非当前前缀可直接删除。当前前缀通过 `clean_deep.py` 扫描确定 |
 | **用户 Temp** | `%TEMP%` | 几十~几百 MB | 临时文件，无实际用途 |
 | **npm/pip 缓存** | `%LOCALAPPDATA%\pip\cache`、`%LOCALAPPDATA%\npm-cache`、`%LOCALAPPDATA%\pnpm-cache` | 几十~几百 MB | 删除下次安装重新下载 |
+| **WinGet 安装包缓存** | `%LOCALAPPDATA%\Microsoft\WinGet\Packages` | 0.1~0.7 GB | winget 下载的安装包（msix/zip），装完即无用，下次安装重下。（2026-11-28 实测 706 MB） |
+| **uv / pnpm 包缓存** | `%LOCALAPPDATA%\uv\cache`、`%LOCALAPPDATA%\pnpm\store` | 0.3~0.9 GB | Python uv 与 pnpm 的包存储，删了重装时重下。（2026-11-28：uv 501 MB + pnpm store 356 MB） |
+| **百度网盘客户端缓存** | `%APPDATA%\baidunetdisk\{Cache, Code Cache, GPUCache, Service Worker, DawnGraphiteCache}` | 0.2~0.5 GB | Chromium 内核缓存，不含下载文件。（2026-11-28：407 MB） |
+| **酷狗缓存/日志** | `%APPDATA%\KuGou8\{ImagesCache, log}` | 0.1~0.3 GB | 图片缓存与日志。`AppStore`/`OfflinePackage` 可能含已下载资源，不清。（2026-11-28：234 MB） |
+| **KOOK 缓存/日志** | `%APPDATA%\KOOK\{Cache, Code Cache, GPUCache, logs}` | 0.2~0.4 GB | Chromium 缓存 + 日志。（2026-11-28：294 MB） |
+| **Trae CN 日志/缓存** | `%APPDATA%\Trae CN\{logs, CachedData, Crashpad}` | 0.1~0.4 GB | ⚠ `ModularData\ai-agent\database.db` 是 AI 会话历史，绝对不碰。（2026-11-28：243 MB） |
+| **360 下载缓存** | `%APPDATA%\360Safe\360Down` | 几十~百 MB | 软件管家下载残留。（2026-11-28：69 MB） |
+| **腾讯系日志** | `%APPDATA%\Tencent\Logs` | 几十~几百 MB | 微信/QQ 日志，不含聊天数据。（2026-11-28：174 MB） |
 | **Steam htmlcache** | `%LOCALAPPDATA%\Steam\htmlcache` | 200~300 MB | Steam 内置浏览器缓存，无害 |
 | **bililive** | `%LOCALAPPDATA%\bililive` | 100~200 MB | B站直播缓存 |
 | **ima.copilot 缓存** | `%LOCALAPPDATA%\ima.copilot` | 600~700 MB | IMA 知识库客户端缓存，删除自动重建 |
@@ -41,7 +49,7 @@
 | 目标 | 路径 | 典型大小 | 说明 |
 |------|------|------|------|
 | **当前 NVIDIA DXCache** | `NVIDIA\DXCache\` 中当前驱动前缀的文件 | 几百 MB~数 GB | 着色器编译缓存，删除后游戏需要重新编译 shader，用 `clean_deep.py` 扫描确定 |
-| **剪映缓存** | `%LOCALAPPDATA%\JianyingPro` | 1~5 GB | 视频编辑缓存。**仅可清 `Cache/` 和 `CEF/Cache/`**。`ComponentStore/`（ONNX Runtime, ~1.7GB）、`SupplysStore/`（ASR 模型, ~1.1GB）是运行时依赖，不是缓存 |
+| **剪映缓存** | `%LOCALAPPDATA%\JianyingPro\User Data\{Cache, CEF\Cache, Log}` | 0.2~0.3 GB | 视频编辑缓存。**仅可清 `Cache/`、`CEF/Cache/`、`Log/`**（已由 `clean_conservative.py` 收口）。`ComponentStore/`（ONNX Runtime, ~1.7GB）、`SupplysStore/`（ASR 模型, ~1.1GB）是运行时依赖，不是缓存，清了剪映 AI 字幕就坏 |
 | **Steam 下载缓存** | `%LOCALAPPDATA%\Steam` | 0.5~10+ GB | 游戏下载缓存，删除 Steam 需重新验证 |
 | **Edge 数据** | `%LOCALAPPDATA%\Microsoft\Edge\User Data\Default` | 0.5~2 GB | 浏览器数据。通过 Edge 内置清理更安全（保留 Login Data/Profile） |
 | **EBWebView 残留** | `%LOCALAPPDATA%\EBWebView` | ~100~150 MB | Electron 嵌入式浏览器残留文件，是缓存不是数据 |
